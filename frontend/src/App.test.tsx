@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -122,7 +122,7 @@ describe('TUNZA staff session shell', () => {
     render(<App />)
     expect(screen.getByRole('status')).toHaveTextContent('Checking your session…')
     expect(screen.queryByRole('heading', { name: 'Staff sign in' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Connected care.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Welcome back, Test VHT A')).not.toBeInTheDocument()
   })
 
   it('renders the sign-in page for an unauthenticated visitor', async () => {
@@ -133,7 +133,7 @@ describe('TUNZA staff session shell', () => {
     expect(screen.getByLabelText('Login identifier')).toBeInTheDocument()
     expect(screen.getByLabelText('Password')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
-    expect(screen.queryByText('Connected care.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Welcome back, Test VHT A')).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /register|sign up/i })).not.toBeInTheDocument()
   })
@@ -189,18 +189,16 @@ describe('TUNZA staff session shell', () => {
     stubApi({ me: staffIdentity })
     render(<App />)
 
-    expect(await screen.findByText('Connected care.')).toBeInTheDocument()
-    expect(screen.getByText('Test VHT A')).toBeInTheDocument()
-    expect(screen.getByText('VHT')).toBeInTheDocument()
-    expect(screen.getByText('SYNTH-A')).toBeInTheDocument()
+    expect(await screen.findByText((content, element) => element !== null && element.tagName === 'H1' && typeof content === 'string' && content.includes('Welcome back'))).toBeInTheDocument()
+    expect(screen.getAllByText('Test VHT A').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('VHT').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('SYNTH-A').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
 
-    expect(await within(screen.getByRole('article', { name: 'Flask API' })).findByText('Reachable')).toBeInTheDocument()
-    expect(within(screen.getByRole('article', { name: 'PostgreSQL' })).getByText('Connected')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Check connection' })).toBeEnabled()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh status' })).toBeEnabled())
   })
 
   it('signs in with a CSRF-bound login request and enters the shell', async () => {
@@ -210,7 +208,7 @@ describe('TUNZA staff session shell', () => {
 
     await submitSignIn('synthetic.vht', 'synthetic-password')
 
-    expect(await screen.findByText('Connected care.')).toBeInTheDocument()
+    expect(await screen.findByText((content, element) => element !== null && element.tagName === 'H1' && typeof content === 'string' && content.includes('Welcome back'))).toBeInTheDocument()
 
     const csrfIndex = calls.findIndex((call) => call.url.endsWith('/auth/csrf'))
     const loginIndex = calls.findIndex((call) => call.url.endsWith('/auth/login'))
@@ -248,13 +246,13 @@ describe('TUNZA staff session shell', () => {
       'Sign-in details could not be verified.',
     )
     expect(screen.getByRole('heading', { name: 'Staff sign in' })).toBeInTheDocument()
-    expect(screen.queryByText('Connected care.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Welcome back, Test VHT A')).not.toBeInTheDocument()
   })
 
   it('signs out through a CSRF-bound request and returns to the sign-in page', async () => {
     const { calls } = stubApi({ me: staffIdentity })
     render(<App />)
-    expect(await screen.findByText('Connected care.')).toBeInTheDocument()
+    expect(await screen.findByText(/Welcome back, Test VHT A/)).toBeInTheDocument()
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
@@ -271,21 +269,20 @@ describe('TUNZA staff session shell', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    expect(await screen.findByText('Connected care.')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getAllByText('Unavailable')).toHaveLength(2))
+    expect(await screen.findByText((content, element) => element !== null && element.tagName === 'H1' && typeof content === 'string' && content.includes('Welcome back'))).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText(/A development service is unavailable/)).toBeInTheDocument())
     expect(screen.queryByText('synthetic-error')).not.toBeInTheDocument()
 
     state.health = 'healthy'
-    await user.click(screen.getByRole('button', { name: 'Check connection' }))
-    expect(await screen.findByText('Connected')).toBeInTheDocument()
-    expect(screen.getByText(/Frontend, API and database are connected/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Refresh status' }))
+    await waitFor(() => expect(screen.getByText(/Frontend, API and database are connected/)).toBeInTheDocument())
   })
 
   it('cancels in-flight probes when the shell unmounts', async () => {
     const { calls } = stubApi({ me: staffIdentity, health: 'pending' })
     const { unmount } = render(<App />)
-    expect(await screen.findByText('Connected care.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Checking connection…' })).toBeDisabled()
+    expect(await screen.findByText((content, element) => element !== null && element.tagName === 'H1' && typeof content === 'string' && content.includes('Welcome back'))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Checking services…' })).toBeDisabled()
 
     unmount()
 
