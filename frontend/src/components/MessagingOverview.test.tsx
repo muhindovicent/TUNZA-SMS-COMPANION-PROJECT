@@ -35,7 +35,7 @@ async function loaded() {
 describe('durable synthetic messaging overview', () => {
   it('offers permission-based navigation and redacted operations history', async () => {
     render(<StaffShell identity={ops} onSignedOut={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Messaging overview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Messaging operations' }))
     await loaded()
     expect(apiFetchPage).toHaveBeenCalledWith(expect.stringContaining('view=operations'), expect.any(Object))
     expect(screen.queryByText(row.patient_name)).toBeNull()
@@ -49,7 +49,7 @@ describe('durable synthetic messaging overview', () => {
 
   it('hides messaging navigation from content-only roles', () => {
     render(<StaffShell identity={{ ...care, permissions: ['content.read'] }} onSignedOut={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: 'Messaging overview' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Messaging operations' })).toBeNull()
   })
 
   it('loads authorized facility options for platform operators without care memberships', async () => {

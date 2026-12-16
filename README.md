@@ -71,3 +71,47 @@ The earlier [technical implementation plan](TECHNICAL_IMPLEMENTATION_PLAN.md) is
 This milestone includes staff authentication, the synthetic registry, consent, pregnancy dating history, ANC bookings, opt-in fixture transfers, auditable pregnancy completion, synthetic content management and durable held-message scheduling. Clinical policy decisions remain unresolved; content accepts only labelled placeholders with no substitutions, and completion accepts no clinical outcomes. Budget reservations are synthetic capacity tests; SMS submission and postnatal enrolment remain unavailable. Transfers remain disabled by default and isolated from the standard runtime. Sign-in accounts are staff-provisioned; there is no public self-registration. See the setup guides for local installation. No application has been deployed. Do not add credentials, provider API keys, production exports, real patient information, or unreviewed clinical content to source control. Development and sandbox exercises must use synthetic patient data exclusively.
 
 Postnatal workflows, minors' enrolment, live two-way SMS, and live emergency escalation require separate approval and are outside the current implementation authorization.
+
+## Production deployment (frontend)
+
+**Deployable unit:** `frontend/` directory.
+**Build command:** `npm run build`
+**Output directory:** `dist`
+**Framework:** Vite (SPA)
+
+### Vercel
+A `vercel.json` at the repository root configures the project:
+- `rootDirectory`: `frontend`
+- `buildCommand`: `npm run build`
+- `outputDirectory`: `dist`
+- SPA routing fallback: all non-API paths rewrite to `/index.html`
+- Explicit `/api/:path*` rewrite placed **before** the SPA fallback, so API calls are not swallowed by the SPA route. Its destination is a placeholder (`REPLACE-WITH-VERIFIED-BACKEND-ORIGIN`) and **must** be replaced with the verified production backend origin before production deployment. No backend URL is invented or hardcoded.
+- Security headers: `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`
+
+Set the Vercel project root directory to `frontend` (or rely on `vercel.json`). Connect the repository and deploy a preview before production.
+
+### API base URL (do not set against an unverified backend)
+The only public frontend variable is `VITE_API_BASE_URL` (see `.env.example`). It defaults to `/api/v1`, i.e. same-origin relative to the frontend host.
+
+- **Do not** set `VITE_API_BASE_URL` to a production backend URL unless that backend endpoint is reachable and verified.
+- Do not commit `.env`; provide `VITE_API_BASE_URL` through the hosting provider's environment variables only.
+- Never place secrets, provider API keys, or credentials in frontend variables (`VITE_*` prefixes are inlined into the browser bundle).
+
+### /api rewrite
+`vercel.json` rewrites `/api/:path*` to the project's configured Tunza staging
+backend on Render (`https://tunza-api-staging-1ogo.onrender.com/api/:path*`),
+placed **before** the SPA fallback so API calls are not swallowed by the SPA
+route. This is a **staging** backend; it is not a production deployment target.
+Configure the production API URL only after the actual production backend
+endpoint is verified. Do not deploy the frontend against a nonexistent or
+unverified backend URL.
+
+### Session cookie, CSRF and same-origin compatibility
+The frontend sends session cookies with `credentials: 'same-origin'` and includes an `X-CSRF-Token` header on mutating requests (obtained from `/auth/csrf`). It expects the API on the **same origin** as the frontend.
+
+- If the frontend and backend share one origin (recommended), session cookies and CSRF work without changes.
+- If the frontend is served from a different origin than the backend, the backend must add CORS (`Access-Control-Allow-Origin` reflecting the frontend origin, `Access-Control-Allow-Credentials: true`, and allow the `X-CSRF-Token` and `Content-Type` headers) before the frontend can authenticate. The backend currently enforces same-origin session authentication and does not configure cross-origin sharing.
+- HTTPS is required in production; the hosting provider terminates TLS. The frontend must not mark session cookies as secure over an insecure connection.
+
+### Verified state
+The frontend build, typecheck, lint and test suite pass on this branch against the local backend contracts (all API clients use the `/api/v1` prefix mounted by the backend). No production backend infrastructure has been provisioned or verified for this repository, so no production API URL is configured and no production deployment has been performed.

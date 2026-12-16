@@ -1,6 +1,4 @@
-import { useEffect, useId, useState } from 'react'
-import { loadFoundationStatus } from '../api/health'
-import type { FoundationStatus } from '../api/health'
+import { useEffect, useState } from 'react'
 import { logout } from '../api/auth'
 import type { StaffIdentity } from '../api/auth'
 import { hasAdminPermission } from '../api/admin'
@@ -11,6 +9,7 @@ import EligibilityConsent from './EligibilityConsent'
 import TransferManagement from './TransferManagement'
 import ClinicalContent from './ClinicalContent'
 import MessagingOverview from './MessagingOverview'
+import DashboardOverview from './DashboardOverview'
 
 interface StaffShellProps {
   identity: StaffIdentity
@@ -19,74 +18,46 @@ interface StaffShellProps {
 
 type ShellView = 'overview' | 'admin' | 'patients' | 'eligibility' | 'transfers' | 'content' | 'messaging'
 
-function ConnectionCard({
-  title,
-  description,
-  state,
-}: {
-  title: string
-  description: string
-  state: 'reachable' | 'connected' | 'unavailable' | 'checking'
-}) {
-  const titleId = useId()
-  const healthy = state === 'reachable' || state === 'connected'
-  const label = {
-    reachable: 'Reachable',
-    connected: 'Connected',
-    unavailable: 'Unavailable',
-    checking: 'Checking…',
-  }[state]
-
-  return (
-    <article className="connection-card" aria-labelledby={titleId}>
-      <div className="card-topline">
-        <h3 id={titleId}>{title}</h3>
-        <span
-          className={`connection-state ${
-            healthy ? 'is-healthy' : state === 'checking' ? 'is-checking' : 'is-unavailable'
-          }`}
-        >
-          <span className="status-dot" aria-hidden="true" />
-          {label}
-        </span>
-      </div>
-      <p>{description}</p>
-    </article>
-  )
-}
-
 function uniqueCodes(values: (string | null)[]): string[] {
   return [...new Set(values.filter((value): value is string => Boolean(value)))]
 }
 
+interface NavItem {
+  key: ShellView
+  label: string
+  permissions: string[]
+  anyOf?: boolean
+  group: 'care' | 'operations' | 'administration'
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { key: 'patients', label: 'Patient registry', permissions: ['patient.read', 'patient.register'], anyOf: true, group: 'care' },
+  { key: 'eligibility', label: 'Eligibility & consent', permissions: ['eligibility.record', 'consent.record', 'consent.read'], anyOf: true, group: 'care' },
+  { key: 'transfers', label: 'Facility transfers', permissions: ['transfer.initiate', 'transfer.accept', 'transfer.cancel'], anyOf: true, group: 'care' },
+  { key: 'messaging', label: 'Messaging operations', permissions: ['message.read', 'message.ops'], anyOf: true, group: 'operations' },
+  { key: 'content', label: 'Clinical content', permissions: ['content.read'], anyOf: false, group: 'operations' },
+  { key: 'admin', label: 'Administration', permissions: ['account.provision', 'membership.manage', 'role.delegate'], anyOf: true, group: 'administration' },
+]
+
 export default function StaffShell({ identity, onSignedOut }: StaffShellProps) {
-  const [status, setStatus] = useState<FoundationStatus | null>(null)
-  const [attempt, setAttempt] = useState(0)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState<string | null>(null)
   const [view, setView] = useState<ShellView>('overview')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
   const showAdmin = hasAdminPermission(identity.permissions)
-  const showTransfers = identity.permissions.includes('transfer.accept')
-  const showContent = identity.permissions.includes('content.read')
-  const showMessaging = identity.permissions.some((permission) => ['message.read', 'message.ops'].includes(permission))
-  const showPatients = identity.permissions.some((permission) =>
-    ['patient.read', 'patient.register'].includes(permission),
-  )
-  const showEligibilityConsent = identity.permissions.some((permission) =>
-    ['eligibility.record', 'consent.record', 'consent.read'].includes(permission),
-  )
 
   useEffect(() => {
-    const controller = new AbortController()
-    void loadFoundationStatus(controller.signal).then((nextStatus) => {
-      if (!controller.signal.aborted) setStatus(nextStatus)
-    })
-    return () => controller.abort()
-  }, [attempt])
+    if (!mobileMenuOpen) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileMenuOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [mobileMenuOpen])
 
-  function checkAgain() {
-    setStatus(null)
-    setAttempt((value) => value + 1)
+  function handleBackdropClick() {
+    setMobileMenuOpen(false)
   }
 
   async function handleSignOut() {
@@ -103,7 +74,36 @@ export default function StaffShell({ identity, onSignedOut }: StaffShellProps) {
     }
   }
 
-  const connected = status?.api === 'reachable' && status.database === 'connected'
+  const navItems = NAV_ITEMS.filter((item) => {
+    if (item.key === 'admin' && !showAdmin) return false
+    if (item.anyOf) return item.permissions.some((p) => identity.permissions.includes(p))
+    return item.permissions.every((p) => identity.permissions.includes(p))
+  })
+
+  const groups = navItems.reduce<
+    Record<string, NavItem[]>
+  >((acc, item) => {
+    acc[item.group] = acc[item.group] || []
+    acc[item.group].push(item)
+    return acc
+  }, {} as Record<string, NavItem[]>)
+
+  const groupLabels: Record<string, string> = {
+    care: 'Care workflows',
+    operations: 'Operations',
+    administration: 'Administration',
+  }
+
+  function handleNavItem(view: string) {
+    setView(view as ShellView)
+    setMobileMenuOpen(false)
+  }
+
+  async function handleSignOutWithMenu() {
+    setMobileMenuOpen(false)
+    await handleSignOut()
+  }
+
   const roleCodes = uniqueCodes(identity.bindings.map((binding) => binding.role_code))
   const facilityCodes = uniqueCodes(identity.facilities.map((facility) => facility.code))
 
@@ -113,71 +113,81 @@ export default function StaffShell({ identity, onSignedOut }: StaffShellProps) {
         Skip to content
       </a>
       <header className="site-header">
-        <a className="brand" href="#overview" aria-label="TUNZA home">
-          <span className="brand-mark">
-            <BrandMark />
-          </span>
-          <span>
-            <strong>TUNZA</strong>
-            <small>by Zest Technologies</small>
-          </span>
-        </a>
-        <nav aria-label="Main navigation">
-          {showMessaging && <button type="button" className={view === 'messaging' ? 'nav-link is-active' : 'nav-link'}
-            onClick={() => setView('messaging')}>Messaging overview</button>}
-          {showContent && <button type="button" className={view === 'content' ? 'nav-link is-active' : 'nav-link'}
-            onClick={() => setView('content')}>Clinical content</button>}
-          {showTransfers && <button type="button" className={view === 'transfers' ? 'nav-link is-active' : 'nav-link'}
-            onClick={() => setView('transfers')}>Transfer inbox</button>}
+        <div className="header-inner">
+          <a className="brand" href="#overview" aria-label="TUNZA home">
+            <span className="brand-mark">
+              <BrandMark />
+            </span>
+            <span>
+              <strong>TUNZA</strong>
+              <small>by Zest Technologies</small>
+            </span>
+          </a>
           <button
             type="button"
-            className={view === 'overview' ? 'nav-link is-active' : 'nav-link'}
-            onClick={() => setView('overview')}
+            className="mobile-menu-button"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="main-nav"
+            onClick={() => setMobileMenuOpen((open) => !open)}
           >
-            Overview
+            <span className="hamburger" aria-hidden="true" />
           </button>
-          {showAdmin ? (
+          <nav
+            id="main-nav"
+            aria-label="Main navigation"
+            className={`main-nav ${mobileMenuOpen ? 'is-open' : ''}`}
+          >
+            {Object.entries(groups).map(([groupKey, items]) => (
+              <div key={groupKey} className="nav-group">
+                <p className="nav-group-label">{groupLabels[groupKey]}</p>
+                {items.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-current={view === item.key ? 'page' : undefined}
+                    className={`nav-link ${view === item.key ? 'is-active' : ''}`}
+                    onClick={() => handleNavItem(item.key)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            ))}
             <button
               type="button"
-              className={view === 'admin' ? 'nav-link is-active' : 'nav-link'}
-              onClick={() => setView('admin')}
+              aria-current={view === 'overview' ? 'page' : undefined}
+              className={`nav-link ${view === 'overview' ? 'is-active' : ''}`}
+              onClick={() => handleNavItem('overview')}
             >
-              Administration
+              Overview
             </button>
-          ) : null}
-          {showPatients ? (
-            <button type="button" className={view === 'patients' ? 'nav-link is-active' : 'nav-link'}
-              onClick={() => setView('patients')}>Patient registry</button>
-          ) : null}
-          {showEligibilityConsent ? (
-            <button type="button" className={view === 'eligibility' ? 'nav-link is-active' : 'nav-link'}
-              onClick={() => setView('eligibility')}>Eligibility &amp; consent</button>
-          ) : null}
-        </nav>
-        <div className="user-cluster">
-          <span className="user-summary">
-            <span className="user-name">{identity.display_name}</span>
-            <span className="badge-row">
-              {roleCodes.map((code) => (
-                <span className="role-badge" key={`role-${code}`}>
-                  {code}
-                </span>
-              ))}
-              {facilityCodes.map((code) => (
-                <span className="facility-badge" key={`facility-${code}`}>
-                  {code}
-                </span>
-              ))}
+          </nav>
+          <div className="user-cluster">
+            <span className="user-summary">
+              <span className="user-name">{identity.display_name}</span>
+              <span className="badge-row">
+                {roleCodes.map((code) => (
+                  <span className="role-badge" key={`role-${code}`}>
+                    {code}
+                  </span>
+                ))}
+                {facilityCodes.map((code) => (
+                  <span className="facility-badge" key={`facility-${code}`}>
+                    {code}
+                  </span>
+                ))}
+              </span>
             </span>
-          </span>
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-          >
-            {signingOut ? 'Signing out…' : 'Sign out'}
-          </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={handleSignOutWithMenu}
+              disabled={signingOut}
+            >
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </button>
+          </div>
         </div>
         {signOutError ? (
           <span className="signout-error" role="alert">
@@ -186,97 +196,25 @@ export default function StaffShell({ identity, onSignedOut }: StaffShellProps) {
         ) : null}
       </header>
 
+      {mobileMenuOpen && (
+        <div className="nav-backdrop" onClick={handleBackdropClick} aria-hidden="true" />
+      )}
+
       <main id="main-content">
-        {view === 'messaging' && showMessaging ? (
+        {view === 'messaging' ? (
           <MessagingOverview identity={identity} />
-        ) : view === 'content' && showContent ? (
+        ) : view === 'content' ? (
           <ClinicalContent identity={identity} />
-        ) : view === 'transfers' && showTransfers ? (
+        ) : view === 'transfers' ? (
           <TransferManagement identity={identity} />
-        ) : view === 'patients' && showPatients ? (
+        ) : view === 'patients' ? (
           <PatientRegistry identity={identity} />
-        ) : view === 'eligibility' && showEligibilityConsent ? (
+        ) : view === 'eligibility' ? (
           <EligibilityConsent identity={identity} />
-        ) : view === 'admin' && showAdmin ? (
+        ) : view === 'admin' ? (
           <AdminPanel identity={identity} />
         ) : (
-          <>
-        <section className="hero content-width" id="overview" aria-labelledby="hero-title">
-          <div className="eyebrow">
-            <span aria-hidden="true" />
-            Maternal Health SMS Companion
-          </div>
-          <h1 id="hero-title">
-            Thoughtful technology.
-            <br />
-            <em>Connected care.</em>
-          </h1>
-          <p className="hero-description">
-            Building a dependable foundation for maternal health communication, one carefully
-            considered step at a time.
-          </p>
-          <div className="hero-meta">
-            <span>Phase 2A-1</span>
-            <span className="meta-divider" />
-            Synthetic patient registry foundation
-          </div>
-        </section>
-
-        <section
-          className="connection-section content-width"
-          id="connection"
-          aria-labelledby="connection-title"
-        >
-          <div className="section-heading">
-            <div>
-              <p className="section-kicker">Built to connect</p>
-              <h2 id="connection-title">Foundation connectivity</h2>
-            </div>
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={checkAgain}
-              disabled={!status}
-            >
-              {status ? 'Check connection' : 'Checking connection…'}
-            </button>
-          </div>
-          <div className="connection-grid" role="status" aria-live="polite" aria-atomic="true">
-            <ConnectionCard
-              title="Flask API"
-              description="The application service that connects the frontend to the backend."
-              state={status?.api ?? 'checking'}
-            />
-            <ConnectionCard
-              title="PostgreSQL"
-              description="A read-only connectivity check against the configured development database."
-              state={status?.database ?? 'checking'}
-            />
-          </div>
-          <p className="connection-note">
-            {!status
-              ? 'Checking the local development services.'
-              : connected
-                ? 'Frontend, API and database are connected. Foundation services are ready.'
-                : 'A development service is unavailable. Check your local API and database setup, then try again.'}
-          </p>
-        </section>
-
-        <section className="scope-section content-width" id="scope" aria-labelledby="scope-title">
-          <div className="scope-symbol" aria-hidden="true">
-            01<span>B</span>
-          </div>
-          <div>
-            <p className="section-kicker">A focused next step</p>
-            <h2 id="scope-title">Secure sign-in first. Care, thoughtfully next.</h2>
-            <p>
-              Staff with the appropriate permissions can register and find assigned synthetic
-              patient records within their facility.
-            </p>
-            <span className="synthetic-label">Synthetic development data only</span>
-          </div>
-        </section>
-          </>
+          <DashboardOverview identity={identity} onViewChange={handleNavItem} />
         )}
       </main>
 
@@ -284,7 +222,7 @@ export default function StaffShell({ identity, onSignedOut }: StaffShellProps) {
         <span>
           <strong>TUNZA</strong> · A Zest Technologies project
         </span>
-        <span>Phase 3A · Local development</span>
+        <span>Synthetic development data only</span>
       </footer>
     </div>
   )

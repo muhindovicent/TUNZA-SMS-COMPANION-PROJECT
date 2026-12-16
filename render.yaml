@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: tunza-api-staging
+    runtime: python
+    plan: free
+    region: frankfurt
+    repo: https://github.com/muhindovicent/TUNZA-SMS-COMPANION-PROJECT
+    branch: feature/ui-1-role-dashboards
+    rootDir: backend
+    buildCommand: pip install -e . gunicorn
+    startCommand: >-
+      sh -c 'flask --app "tunza:create_app()" db upgrade &&
+      unset MIGRATION_DATABASE_URL &&
+      exec gunicorn --bind 0.0.0.0:${PORT:-10000} "tunza:create_app()"'
+    healthCheckPath: /api/v1/health/live
+    autoDeployTrigger: commit
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_RUNTIME_ROLE
+        value: tunza_runtime
+      - key: PATIENT_KEY_VERSION
+        value: staging-v1
+      - key: SYNTHETIC_TRANSFERS_ENABLED
+        value: "false"
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PATIENT_ENCRYPTION_KEY
+        generateValue: true
