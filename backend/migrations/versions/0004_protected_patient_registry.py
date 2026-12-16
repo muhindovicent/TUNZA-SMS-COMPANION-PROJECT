@@ -20,13 +20,26 @@ def _create_runtime_role() -> None:
     op.execute(
         f"""
         DO $tunza_role$
+        DECLARE
+            runtime_role_safe boolean;
         BEGIN
-            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{RUNTIME_ROLE}') THEN
+            SELECT
+                rolcanlogin
+                AND NOT rolsuper
+                AND NOT rolcreatedb
+                AND NOT rolcreaterole
+                AND NOT rolreplication
+                AND NOT rolbypassrls
+            INTO runtime_role_safe
+            FROM pg_roles
+            WHERE rolname = '{RUNTIME_ROLE}';
+
+            IF NOT FOUND THEN
                 CREATE ROLE {RUNTIME_ROLE} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
                     NOREPLICATION NOBYPASSRLS;
-            ELSE
-                ALTER ROLE {RUNTIME_ROLE} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
-                    NOREPLICATION NOBYPASSRLS;
+            ELSIF runtime_role_safe IS DISTINCT FROM TRUE THEN
+                RAISE EXCEPTION
+                    'Existing {RUNTIME_ROLE} role must have LOGIN and no elevated privileges';
             END IF;
         END
         $tunza_role$;
