@@ -3,7 +3,8 @@
 ## Repository State
 - **Repository**: https://github.com/muhindovicent/TUNZA-SMS-COMPANION-PROJECT
 - **Branch**: `feature/ui-1-role-dashboards` (tracking `origin/feature/ui-1-role-dashboards`)
-- **Commit SHA**: `30d8ea8` — `feat: add durable synthetic message scheduling (Phase 5B) (#11)`
+- **Commit SHA**: `94550af` — `feat: add role-based dashboard and navigation completion (UI-1)`
+  (Branch HEAD also includes `385ddaf` — Vercel deployment preparation, plus accessibility/navigation fixes.)
 - **Working tree**: All changes committed to branch (not merged to main)
 
 ## Summary
@@ -77,8 +78,8 @@ No statistics or mock production data are invented. The dashboard shows identity
 | `npm run typecheck` | Pass (tsc -b, no errors) |
 | `npm run lint` | Pass (eslint --max-warnings 0, no errors) |
 | `npm run test` | 127 passed, 16 test files, 0 failures |
-| `npm run test:coverage` | 127 passed; Coverage: 83.59% statements, 82.93% branches, 81.88% functions, 86.46% lines |
-| `npm run build` | Success (vite build, 313.61 KB JS, 18.28 KB CSS) |
+| `npm run test:coverage` | 127 passed; Coverage: 83.28% statements, 82.70% branches, 81.31% functions, 86.18% lines |
+| `npm run build` | Success (vite build, ~314 KB JS, ~18 KB CSS) |
 
 ### Test Coverage — DashboardOverview.test.tsx (11 tests)
 1. Renders personalized staff identity, roles, facilities, and permissions
@@ -110,4 +111,11 @@ No statistics or mock production data are invented. The dashboard shows identity
 
 ## Commit Status
 
-Changes are on branch `feature/ui-1-role-dashboards` at commit `30d8ea8`. Not merged into main. Ready for review.
+UI-1 changes are on branch `feature/ui-1-role-dashboards` at commit `94550af` (`feat: add role-based dashboard and navigation completion (UI-1)`). The branch additionally contains:
+- `385ddaf` — Vercel deployment preparation (`vercel.json`, README deployment docs)
+- `f697159` (project) — `/api/:path*` rewrite proxying to the Tunza staging backend on Render
+- `12eb332` — accessibility/navigation fixes to `StaffShell.tsx` (Escape/backdrop close, `aria-controls`/`aria-current`, removed incorrect `aria_hidden` on the main nav), removed unused `requiredPermissions` field, added `nav-backdrop` styles, corrected this report
+
+Not merged into main. Ready for review.
+
+vercel.json proxies `/api/:path*` to `https://tunza-api-staging-1ogo.onrender.com/api/:path*` (the project's Tunza staging backend on Render). This is staging, not production; no production backend URL is configured and no production deployment has been performed.

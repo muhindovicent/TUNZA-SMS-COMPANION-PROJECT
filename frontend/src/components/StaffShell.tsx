@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { logout } from '../api/auth'
 import type { StaffIdentity } from '../api/auth'
 import { hasAdminPermission } from '../api/admin'
@@ -46,6 +46,19 @@ export default function StaffShell({ identity, onSignedOut }: StaffShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const showAdmin = hasAdminPermission(identity.permissions)
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileMenuOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [mobileMenuOpen])
+
+  function handleBackdropClick() {
+    setMobileMenuOpen(false)
+  }
 
   async function handleSignOut() {
     if (signingOut) return
@@ -115,11 +128,13 @@ export default function StaffShell({ identity, onSignedOut }: StaffShellProps) {
             className="mobile-menu-button"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
+            aria-controls="main-nav"
             onClick={() => setMobileMenuOpen((open) => !open)}
           >
             <span className="hamburger" aria-hidden="true" />
           </button>
           <nav
+            id="main-nav"
             aria-label="Main navigation"
             className={`main-nav ${mobileMenuOpen ? 'is-open' : ''}`}
           >
@@ -130,6 +145,7 @@ export default function StaffShell({ identity, onSignedOut }: StaffShellProps) {
                   <button
                     key={item.key}
                     type="button"
+                    aria-current={view === item.key ? 'page' : undefined}
                     className={`nav-link ${view === item.key ? 'is-active' : ''}`}
                     onClick={() => handleNavItem(item.key)}
                   >
@@ -140,6 +156,7 @@ export default function StaffShell({ identity, onSignedOut }: StaffShellProps) {
             ))}
             <button
               type="button"
+              aria-current={view === 'overview' ? 'page' : undefined}
               className={`nav-link ${view === 'overview' ? 'is-active' : ''}`}
               onClick={() => handleNavItem('overview')}
             >
@@ -178,6 +195,10 @@ export default function StaffShell({ identity, onSignedOut }: StaffShellProps) {
           </span>
         ) : null}
       </header>
+
+      {mobileMenuOpen && (
+        <div className="nav-backdrop" onClick={handleBackdropClick} aria-hidden="true" />
+      )}
 
       <main id="main-content">
         {view === 'messaging' ? (

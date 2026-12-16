@@ -9,7 +9,6 @@ interface DashboardCard {
   description: string
   view: string
   permission: string | null
-  requiredPermissions?: string[]
   anyOf?: string[]
   actionLabel: string
 }

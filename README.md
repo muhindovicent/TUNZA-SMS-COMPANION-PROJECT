@@ -84,7 +84,8 @@ A `vercel.json` at the repository root configures the project:
 - `rootDirectory`: `frontend`
 - `buildCommand`: `npm run build`
 - `outputDirectory`: `dist`
-- SPA routing fallback: all paths rewrite to `/index.html`
+- SPA routing fallback: all non-API paths rewrite to `/index.html`
+- Explicit `/api/:path*` rewrite placed **before** the SPA fallback, so API calls are not swallowed by the SPA route. Its destination is a placeholder (`REPLACE-WITH-VERIFIED-BACKEND-ORIGIN`) and **must** be replaced with the verified production backend origin before production deployment. No backend URL is invented or hardcoded.
 - Security headers: `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`
 
 Set the Vercel project root directory to `frontend` (or rely on `vercel.json`). Connect the repository and deploy a preview before production.
@@ -96,8 +97,21 @@ The only public frontend variable is `VITE_API_BASE_URL` (see `.env.example`). I
 - Do not commit `.env`; provide `VITE_API_BASE_URL` through the hosting provider's environment variables only.
 - Never place secrets, provider API keys, or credentials in frontend variables (`VITE_*` prefixes are inlined into the browser bundle).
 
-### CORS and credentials
-The frontend sends session cookies with `credentials: 'same-origin'` and expects the API on the same origin. The backend currently enforces same-origin session authentication and does not configure cross-origin sharing. If the frontend is served from a different origin than the backend, CORS (with `Access-Control-Allow-Credentials`) must be added to the backend before the frontend will authenticate. HTTPS is required in production; the hosting provider terminates TLS.
+### /api rewrite
+`vercel.json` rewrites `/api/:path*` to the project's configured Tunza staging
+backend on Render (`https://tunza-api-staging-1ogo.onrender.com/api/:path*`),
+placed **before** the SPA fallback so API calls are not swallowed by the SPA
+route. This is a **staging** backend; it is not a production deployment target.
+Configure the production API URL only after the actual production backend
+endpoint is verified. Do not deploy the frontend against a nonexistent or
+unverified backend URL.
+
+### Session cookie, CSRF and same-origin compatibility
+The frontend sends session cookies with `credentials: 'same-origin'` and includes an `X-CSRF-Token` header on mutating requests (obtained from `/auth/csrf`). It expects the API on the **same origin** as the frontend.
+
+- If the frontend and backend share one origin (recommended), session cookies and CSRF work without changes.
+- If the frontend is served from a different origin than the backend, the backend must add CORS (`Access-Control-Allow-Origin` reflecting the frontend origin, `Access-Control-Allow-Credentials: true`, and allow the `X-CSRF-Token` and `Content-Type` headers) before the frontend can authenticate. The backend currently enforces same-origin session authentication and does not configure cross-origin sharing.
+- HTTPS is required in production; the hosting provider terminates TLS. The frontend must not mark session cookies as secure over an insecure connection.
 
 ### Verified state
 The frontend build, typecheck, lint and test suite pass on this branch against the local backend contracts (all API clients use the `/api/v1` prefix mounted by the backend). No production backend infrastructure has been provisioned or verified for this repository, so no production API URL is configured and no production deployment has been performed.
