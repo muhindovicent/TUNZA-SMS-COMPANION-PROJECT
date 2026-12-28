@@ -68,11 +68,15 @@ The earlier [technical implementation plan](TECHNICAL_IMPLEMENTATION_PLAN.md) is
 
 ## Development boundary
 
-This milestone includes staff authentication, the synthetic registry, consent, pregnancy dating history, ANC bookings, opt-in fixture transfers, auditable pregnancy completion, synthetic content management and durable held-message scheduling. Clinical policy decisions remain unresolved; content accepts only labelled placeholders with no substitutions, and completion accepts no clinical outcomes. Budget reservations are synthetic capacity tests; SMS submission and postnatal enrolment remain unavailable. Transfers remain disabled by default and isolated from the standard runtime. Sign-in accounts are staff-provisioned; there is no public self-registration. See the setup guides for local installation. No application has been deployed. Do not add credentials, provider API keys, production exports, real patient information, or unreviewed clinical content to source control. Development and sandbox exercises must use synthetic patient data exclusively.
+This milestone includes staff authentication, the synthetic registry, consent, pregnancy dating history, ANC bookings, opt-in fixture transfers, auditable pregnancy completion, synthetic content management and durable held-message scheduling. Clinical policy decisions remain unresolved; content accepts only labelled placeholders with no substitutions, and completion accepts no clinical outcomes. Budget reservations are synthetic capacity tests; SMS submission and postnatal enrolment remain unavailable. Transfers remain disabled by default and isolated from the standard runtime. Sign-in accounts are staff-provisioned; there is no public self-registration. See the setup guides for local installation. A staging frontend is deployed on Vercel; production backend infrastructure has not been provisioned or verified, and no production deployment has been performed. Do not add credentials, provider API keys, production exports, real patient information, or unreviewed clinical content to source control. Development and sandbox exercises must use synthetic patient data exclusively.
 
 Postnatal workflows, minors' enrolment, live two-way SMS, and live emergency escalation require separate approval and are outside the current implementation authorization.
 
 ## Production deployment (frontend)
+
+**Current staging frontend:** https://tunza-staging.vercel.app
+
+This is the Vercel-hosted staging application. The GitHub repository URL is the source-code repository, not a website deployment URL. Do not use an unpurchased custom domain as the public application address.
 
 **Deployable unit:** `frontend/` directory.
 **Build command:** `npm run build`
